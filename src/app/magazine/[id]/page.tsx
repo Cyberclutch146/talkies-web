@@ -12,9 +12,39 @@ export const dynamic = 'force-dynamic';
 export default async function MagazineViewer({ params }: MagazineViewerProps) {
   const { id } = await params;
 
-  const magazine = await prisma.magazine.findUnique({
-    where: { id },
-  });
+  let magazine: Awaited<ReturnType<typeof prisma.magazine.findUnique>> = null;
+  let dbError = false;
+
+  try {
+    magazine = await prisma.magazine.findUnique({
+      where: { id },
+    });
+  } catch (error) {
+    console.error('Error fetching magazine issue:', error);
+    dbError = true;
+  }
+
+  if (dbError) {
+    return (
+      <div className="fixed inset-0 z-[100] bg-[#0f0d09] text-[#e5e0d3] flex flex-col items-center justify-center gap-5 px-6 text-center">
+        <span className="font-sans text-[10px] uppercase tracking-[0.25em] text-[#c83a1a] font-bold">
+          Reader Unavailable
+        </span>
+        <h1 className="font-display text-3xl sm:text-5xl uppercase tracking-tight">
+          Unable to Load Issue
+        </h1>
+        <p className="font-serif text-sm text-[#e5e0d3]/60 max-w-md">
+          The magazine archive database could not be reached right now. Please try again shortly.
+        </p>
+        <Link
+          href="/magazine"
+          className="border border-[#e5e0d3]/25 px-6 py-3 font-sans text-xs uppercase tracking-widest font-bold hover:bg-[#e5e0d3]/10 transition-colors"
+        >
+          ← Back to Magazines
+        </Link>
+      </div>
+    );
+  }
 
   if (!magazine) {
     notFound();
@@ -68,7 +98,7 @@ export default async function MagazineViewer({ params }: MagazineViewerProps) {
       </header>
 
       {/* ── Reader Area ────────────────────────────────────── */}
-      <main className="relative z-10 flex-1 w-full flex items-center justify-center overflow-hidden">
+      <main className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
         <FlipbookWrapper pdfUrl={magazine.pdfUrl} />
       </main>
 

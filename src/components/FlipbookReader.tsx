@@ -39,7 +39,11 @@ const FlipPage = React.forwardRef<
           width={props.width}
           renderTextLayer={false}
           renderAnnotationLayer={false}
-          devicePixelRatio={Math.min(window.devicePixelRatio || 1, 1.5)}
+          devicePixelRatio={
+            typeof window !== 'undefined'
+              ? Math.min(window.devicePixelRatio || 1, 1.5)
+              : 1
+          }
           loading={
             <div
               className="flex items-center justify-center bg-[#faf8f4]"
@@ -91,13 +95,15 @@ export default function FlipbookReader({ pdfUrl }: FlipbookReaderProps) {
 
     const cw = containerRef.current.clientWidth;
     const ch = containerRef.current.clientHeight;
+    if (cw <= 0 || ch <= 0) return;
+
     const mobile = window.innerWidth < 768;
     setIsMobile(mobile);
 
     const padX = mobile ? 12 : 40;
-    const padY = mobile ? 12 : 24;
-    const aw = cw - padX * 2;
-    const ah = ch - padY * 2;
+    const padY = mobile ? 24 : 36;
+    const aw = Math.max(120, cw - padX * 2);
+    const ah = Math.max(160, ch - padY * 2);
 
     // A4 ratio
     const ratio = 1 / 1.414;
@@ -121,16 +127,18 @@ export default function FlipbookReader({ pdfUrl }: FlipbookReaderProps) {
       }
     }
 
-    pw = Math.floor(pw);
-    ph = Math.floor(ph);
+    pw = Math.max(1, Math.floor(pw));
+    ph = Math.max(1, Math.floor(ph));
 
     setPageSize((prev) => {
       if (prev.width !== pw || prev.height !== ph) {
-        // Debounce the key change so the flipbook only remounts after resize stabilizes
-        if (resizeTimerRef.current) clearTimeout(resizeTimerRef.current);
-        resizeTimerRef.current = setTimeout(() => {
-          setSizeKey((k) => k + 1);
-        }, 400);
+        // Only remount after resize when an initial size was already measured
+        if (prev.width !== 0) {
+          if (resizeTimerRef.current) clearTimeout(resizeTimerRef.current);
+          resizeTimerRef.current = setTimeout(() => {
+            setSizeKey((k) => k + 1);
+          }, 400);
+        }
         return { width: pw, height: ph };
       }
       return prev;
@@ -155,7 +163,8 @@ export default function FlipbookReader({ pdfUrl }: FlipbookReaderProps) {
     []
   );
 
-  const onDocumentLoadError = useCallback(() => {
+  const onDocumentLoadError = useCallback((error: Error) => {
+    console.error('Failed to load PDF document:', error);
     setHasError(true);
     setIsLoading(false);
   }, []);
@@ -256,7 +265,7 @@ export default function FlipbookReader({ pdfUrl }: FlipbookReaderProps) {
               onFlip={onFlip}
               drawShadow={true}
               flippingTime={500}
-              startPage={0}
+              startPage={currentPage}
               startZIndex={0}
               autoSize={false}
               clickEventForward={false}

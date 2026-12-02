@@ -5,10 +5,32 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = 'force-dynamic';
 
+function isConfiguredNextImageSrc(src: string): boolean {
+  if (src.startsWith("/")) return true;
+  try {
+    const { protocol, hostname } = new URL(src);
+    return (
+      protocol === "https:" &&
+      (hostname === "images.unsplash.com" ||
+        hostname === "8brkwckz0zwemks0.public.blob.vercel-storage.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default async function MagazinePage() {
-  const magazines = await prisma.magazine.findMany({
-    orderBy: { createdAt: "desc" },
-  });
+  let magazines: Awaited<ReturnType<typeof prisma.magazine.findMany>> = [];
+  let loadError = false;
+
+  try {
+    magazines = await prisma.magazine.findMany({
+      orderBy: { createdAt: "desc" },
+    });
+  } catch (error) {
+    console.error("Error fetching magazines:", error);
+    loadError = true;
+  }
 
   return (
     <div className="w-full bg-[#e5e0d3] text-[#14120e]">
@@ -52,7 +74,16 @@ export default async function MagazinePage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
-          {magazines.length === 0 ? (
+          {loadError ? (
+            <div className="col-span-1 md:col-span-2 text-center py-20 border border-[#14120e]/20 bg-[#eae5d9] px-6">
+              <span className="font-display text-3xl sm:text-5xl uppercase tracking-tight text-[#14120e]/30 block mb-4">
+                Archive Temporarily Unavailable
+              </span>
+              <p className="font-serif text-base text-[#14120e]/60 max-w-md mx-auto">
+                Unable to reach the magazine archive right now. Please try refreshing in a moment.
+              </p>
+            </div>
+          ) : magazines.length === 0 ? (
             <div className="col-span-1 md:col-span-2 text-center py-20">
               <span className="font-display text-3xl sm:text-5xl uppercase tracking-tight text-[#14120e]/20 block mb-4">
                 No Issues Yet
@@ -72,13 +103,22 @@ export default async function MagazinePage() {
                   {/* Magazine Cover Frame */}
                   <div className="relative aspect-[16/10] w-full overflow-hidden border border-[#14120e] bg-[#14120e] text-[#e5e0d3] p-6 sm:p-8 flex flex-col justify-between mb-6">
                     {mag.coverImage ? (
-                      <Image
-                        src={mag.coverImage}
-                        alt={`${mag.title} cover`}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 50vw"
-                        className="object-cover opacity-30 group-hover:opacity-50 transition-opacity"
-                      />
+                      isConfiguredNextImageSrc(mag.coverImage) ? (
+                        <Image
+                          src={mag.coverImage}
+                          alt={`${mag.title} cover`}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 50vw"
+                          className="object-cover opacity-30 group-hover:opacity-50 transition-opacity"
+                        />
+                      ) : (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={mag.coverImage}
+                          alt={`${mag.title} cover`}
+                          className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-50 transition-opacity"
+                        />
+                      )
                     ) : null}
                     <div className="relative z-10 flex justify-between items-start">
                       <span className="bg-[#c83a1a] text-[#e5e0d3] text-[9px] font-sans font-bold uppercase tracking-widest px-2 py-0.5">
